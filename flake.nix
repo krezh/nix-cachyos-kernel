@@ -6,8 +6,10 @@
   };
 
   nixConfig = {
-    extra-substituters = [ ];
-    extra-trusted-public-keys = [ ];
+    extra-substituters = [ "https://xilo.plexuz.xyz/c/admin/main" ];
+    extra-trusted-public-keys = [
+      "xilo.plexuz.xyz/admin/main-1:nsKBG8CcrM2riqeEDUHEnsmdBhjGDs8pI6VU1R+4Ag0="
+    ];
   };
 
   outputs =

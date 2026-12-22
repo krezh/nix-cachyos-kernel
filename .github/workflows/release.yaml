@@ -93,6 +93,7 @@ jobs:
           url: https://xilo.plexuz.xyz
           cache: ${{ secrets.XILO_CACHE }}
           token: ${{ secrets.XILO_TOKEN }}
+          push: false
 
       - name: Build kernel
         if: steps.check-release.outputs.should_release == 'true'
@@ -100,11 +101,9 @@ jobs:
 
       - name: Push to Xilo
         if: steps.check-release.outputs.should_release == 'true'
-        env:
-          CACHE_NAME: ${{ secrets.XILO_CACHE }}
         run: |
           for attempt in 1 2 3 4 5; do
-            if xilo push "${CACHE_NAME}" ./result*; then
+            if xilo push "${{ secrets.XILO_CACHE }}" ./result*; then
               exit 0
             fi
             if [ "$attempt" -eq 5 ]; then
