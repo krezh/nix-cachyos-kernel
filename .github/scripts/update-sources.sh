@@ -9,7 +9,15 @@ release=$(<VERSION)
 tmp=$(mktemp)
 trap 'rm -f "$tmp"' EXIT
 
-kernel=$(nix-prefetch-github --json --rev "$release" CachyOS linux)
+# GitHub rate-limits (HTTP 429) tarball downloads of the huge kernel repo, so use a shallow git fetch.
+kernel_url=https://github.com/CachyOS/linux
+kernel_rev=$(git ls-remote "$kernel_url" "refs/tags/$release^{}" | cut -f1)
+if [[ -z $kernel_rev ]]; then
+  echo "tag $release not found in $kernel_url" >&2
+  exit 1
+fi
+kernel=$(nix-prefetch-git --quiet --url "$kernel_url" --rev "$kernel_rev" |
+  jq '{owner: "CachyOS", repo: "linux", rev, hash}')
 config=$(nix-prefetch-github --json CachyOS linux-cachyos)
 patches=$(nix-prefetch-github --json CachyOS kernel-patches)
 

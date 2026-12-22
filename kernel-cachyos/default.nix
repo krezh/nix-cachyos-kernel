@@ -20,7 +20,8 @@ let
       builtins.head versionMatch;
   patchVersion = lib.versions.majorMinor version;
 
-  kernelSrc = fetchFromGitHub sources.kernel;
+  # Tarball downloads of the kernel repo get rate-limited (HTTP 429); git checkout yields the same hash.
+  kernelSrc = fetchFromGitHub (sources.kernel // { forceFetchGit = true; });
   configSrc = fetchFromGitHub sources.config;
   patchesSrc = fetchFromGitHub sources.patches;
   cachyosConfigFile = configSrc + "/linux-cachyos/config";

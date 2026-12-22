@@ -45,6 +45,7 @@
         name = "update-sources";
         runtimeInputs = [
           pkgs.coreutils
+          pkgs.git
           pkgs.jq
           pkgs.nix-prefetch-github
           pkgs.nix-prefetch-git
