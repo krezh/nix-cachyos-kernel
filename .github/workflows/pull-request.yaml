@@ -46,7 +46,7 @@ jobs:
 
       - name: Setup Xilo cache
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-        uses: stubbedev/xilo@e610524c31133f31d1f8b7e459ee1ea055766144 # v2.0.5
+        uses: stubbedev/xilo@ef469576c6603d3d34360505a680ab544108b992 # v2.0.10
         with:
           url: https://xilo.plexuz.xyz
           cache: ${{ secrets.XILO_CACHE }}
