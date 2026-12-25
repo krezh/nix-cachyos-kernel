@@ -2,15 +2,15 @@
   kernel = {
     owner = "CachyOS";
     repo = "linux";
-    rev = "3a4f1167f427f366dcee1c68896b71ed266d5a05";
-    hash = "sha256-T8mVHLsm+jAwGjiE4gVFIdc4lrqIbLqTfOzWaIEG35w=";
+    rev = "c4121690771eea7fe14a8620fe2b4135bd25c34e";
+    hash = "sha256-ROgkUPRms8HfCNmqVRLM3gouMVYV9uhjONLhPvBfodo=";
   };
 
   config = {
     owner = "CachyOS";
     repo = "linux-cachyos";
-    rev = "22b77e2059d460eaeb9759f32b612a5ba2efc8cd";
-    hash = "sha256-tcd2C0kQ0v1uJzlFQyedL1QK8J8QoXWewXpe5DnIRQI=";
+    rev = "24673f8b02051128bcaa0fcfcc13f6dbb81edc36";
+    hash = "sha256-E+RP6z9qfr0dvxYlJWMSg5D9qAouF6Uci5PFllxz3G4=";
   };
 
   patches = {
