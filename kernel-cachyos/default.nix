@@ -157,7 +157,7 @@ let
 
   mkKernel =
     {
-      cpusched ? "eevdf",
+      cpusched ? "bore",
       lto ? "thin",
       hzTicks ? "1000",
       kcfi ? false,
