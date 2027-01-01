@@ -7,10 +7,9 @@ on:
     branches:
       - main
     paths:
-      - flake.nix
-      - flake.lock
       - VERSION
-      - kernel-cachyos/sources.nix
+      - helpers.nix
+      - kernel-cachyos/**
   workflow_dispatch:
 
 concurrency:
@@ -29,43 +28,51 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Read release version
+      - name: Pick release version
         id: version
-        run: |
-          CACHYOS_TAG=$(<VERSION)
-          case "${CACHYOS_TAG}" in
-            cachyos-[0-9]*) ;;
-            *)
-              echo "::error::Invalid CachyOS release tag: ${CACHYOS_TAG}"
-              exit 1
-              ;;
-          esac
-          VERSION=${CACHYOS_TAG#cachyos-}
-          VERSION=${VERSION%-*}
-
-          {
-            echo "version=${VERSION}"
-            echo "tag=v${CACHYOS_TAG#cachyos-}"
-            echo "cachyos_tag=${CACHYOS_TAG}"
-          } >> "$GITHUB_OUTPUT"
-
-      - name: Check whether release exists
-        id: check-release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ steps.version.outputs.tag }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "should_release=true" >> "$GITHUB_OUTPUT"
-          elif gh release view "${TAG}" >/dev/null 2>&1; then
-            echo "Release ${TAG} already exists"
-            echo "should_release=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "should_release=true" >> "$GITHUB_OUTPUT"
+          CACHYOS_TAG=$(<VERSION)
+          if [[ ! "${CACHYOS_TAG}" =~ ^cachyos-[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]]; then
+            echo "::error::Invalid CachyOS release tag: ${CACHYOS_TAG}"
+            exit 1
           fi
+          BASE=v${CACHYOS_TAG#cachyos-}
+
+          REFS=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/git/matching-refs/tags/${BASE}" \
+            --jq '.[] | "\(.ref | ltrimstr("refs/tags/")) \(.object.sha)"')
+
+          TAG=${BASE}
+          REVISION=-1
+          SHOULD_RELEASE=true
+          while read -r NAME SHA; do
+            if [ "${NAME}" = "${BASE}" ]; then
+              FOUND=0
+            elif [[ "${NAME#"${BASE}"}" =~ ^\.([0-9]+)$ ]]; then
+              FOUND=$((10#${BASH_REMATCH[1]}))
+            else
+              continue
+            fi
+            if [ "${SHA}" = "${GITHUB_SHA}" ]; then
+              echo "${GITHUB_SHA} is already released as ${NAME}"
+              SHOULD_RELEASE=false
+            fi
+            if [ "${FOUND}" -gt "${REVISION}" ]; then
+              REVISION=${FOUND}
+              TAG=${BASE}.$((REVISION + 1))
+            fi
+          done <<< "${REFS}"
+
+          echo "Next release: ${TAG} (release: ${SHOULD_RELEASE})"
+          {
+            echo "tag=${TAG}"
+            echo "cachyos_tag=${CACHYOS_TAG}"
+            echo "should_release=${SHOULD_RELEASE}"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Maximize build space
-        if: steps.check-release.outputs.should_release == 'true'
+        if: steps.version.outputs.should_release == 'true'
         uses: easimon/maximize-build-space@c28619d8999a147d5e09c1199f84ff6af6ad5794 # master
         with:
           root-reserve-mb: 8192
@@ -79,7 +86,7 @@ jobs:
           remove-docker-images: true
 
       - name: Install Nix
-        if: steps.check-release.outputs.should_release == 'true'
+        if: steps.version.outputs.should_release == 'true'
         uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
         with:
           extra_nix_config: |
@@ -87,7 +94,7 @@ jobs:
             access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}
 
       - name: Setup Xilo cache
-        if: steps.check-release.outputs.should_release == 'true'
+        if: steps.version.outputs.should_release == 'true'
         uses: stubbedev/xilo@ef469576c6603d3d34360505a680ab544108b992 # v2.0.10
         with:
           url: https://xilo.plexuz.xyz
@@ -96,11 +103,11 @@ jobs:
           push: false
 
       - name: Build kernel
-        if: steps.check-release.outputs.should_release == 'true'
+        if: steps.version.outputs.should_release == 'true'
         run: nix build '.#linux-cachyos^*' --log-format bar-with-logs
 
       - name: Push to Xilo
-        if: steps.check-release.outputs.should_release == 'true'
+        if: steps.version.outputs.should_release == 'true'
         run: |
           for attempt in 1 2 3 4 5; do
             if xilo push "${{ secrets.XILO_CACHE }}" ./result*; then
@@ -113,7 +120,7 @@ jobs:
           done
 
       - name: Fetch CachyOS changelog
-        if: steps.check-release.outputs.should_release == 'true'
+        if: steps.version.outputs.should_release == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CACHYOS_TAG: ${{ steps.version.outputs.cachyos_tag }}
@@ -125,10 +132,11 @@ jobs:
           test -s release-notes.md
 
       - name: Create release
-        if: steps.check-release.outputs.should_release == 'true'
+        if: steps.version.outputs.should_release == 'true'
         uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           tag_name: ${{ steps.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           name: ${{ steps.version.outputs.tag }}
           body_path: release-notes.md
           draft: false
